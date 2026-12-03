@@ -43,6 +43,7 @@ window.DATA = {
   msgs: [
     { id: 'm1', name: 'Bot · 房源值班员', last: '悦澜湾的咨询，我已代李经理答复', to: '#/bot/l1' },
     { id: 'm2', name: 'Bot · 需求翻译官', last: '说说你客户的需求，我来整理', to: '#/demand' },
+    { id: 'm5', name: 'Bot · 匹配通知', last: '新上架的房源命中了你的需求档位', to: '#/bench' },
     { id: 'm3', name: '拍摄订单通知', last: '你的拍摄单有新进展', to: '#/orders' },
     { id: 'm4', name: '服务通知', last: '锦绣花园有 2 位中介想对接', to: '#/bench' }
   ]

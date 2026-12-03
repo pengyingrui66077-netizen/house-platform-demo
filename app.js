@@ -12,7 +12,7 @@ function save() { try { sessionStorage.setItem(KEY, JSON.stringify(S)); } catch 
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
 /* ---------- 联系方式拦截（传声筒） ---------- */
-var CONTACT_RE = /1[3-9]\d[\d*＊\s-]{5,}|\d{3}\s*[*＊]{2,}|\d{6,}|(微信|vx|wx|v信|weixin|wechat|电话|手机|号码)\s*[:：号]?\s*[A-Za-z0-9_*＊-]{3,}|(加我?|留|发)\s*(微信|电话|手机号?|vx|wx)/i;
+var CONTACT_RE = /1[3-9]\d[\d*＊\s-]{5,}|\d{3}\s*[*＊]{2,}|\d{6,}|(微信|vx|wx|v信|weixin|wechat|电话|手机|号码)\s*[:：号]?\s*[A-Za-z0-9_*＊-]{3,}|(加我?|留|发)\s*(微信|电话|手机号?|vx|wx)|(我叫|我姓|客户叫|客户姓|真名)\s*[\u4e00-\u9fa5]/i;
 function hasContact(t) { return CONTACT_RE.test(t); }
 function maskContact(t) {
   return String(t)
@@ -22,7 +22,7 @@ function maskContact(t) {
 }
 function EX(code, label) { return '<span class="ex" title="' + code + '：未定，示例值仅供理解，不代表规则">' + (label || '示例') + '</span>'; }
 function EXO(code) { return '<span class="ex o" title="' + code + '：未定，演示用示例">示例 ' + code + '</span>'; }
-function PEND(code) { return '<span class="ex pend" title="' + code + '：待老板拍板，演示里不当作已定规则">待定</span>'; }
+function PEND(code) { return '<span class="ex pend" title="' + code + '：待定，演示里不当作已定规则">待定</span>'; }
 function timeouts() { return window.__timers || (window.__timers = []); }
 function clearTimers() { timeouts().forEach(clearInterval); window.__timers = []; }
 
@@ -144,37 +144,49 @@ V.detail = function (r, pg) {
 };
 
 /* ---------- 房源值班员 + 传声筒（乙向甲咨询） ---------- */
-var CHIPS = ['满五唯一吗？', '税费大概多少？', '什么时候能看房？', '和同小区成交比贵不贵？', '最低能到多少？'];
+var CHIPS = ['满五唯一吗？', '税费大概多少？', '什么时候能看房？', '和同小区成交比贵不贵？', '最低能到多少？', '以后会涨吗？'];
 function chatOf(lid) {
-  if (!S.chats[lid]) S.chats[lid] = { msgs: [{ k: 'bot', t: '你好，我是这套房的值班员，全天候替房源负责中介答复。产权、税费、看房时间、价格都可以问我。', basis: '依据：该房源资料 + 小区成交价锚' }], waiting: false };
+  if (!S.chats[lid]) S.chats[lid] = { msgs: [{ k: 'bot', t: '你好，我是这套房的值班员，全天候替房源负责中介答复。房源资料、税费、成交行情可以问我；议价和承诺类的问题我不谈判，会转给房源负责中介本人；看房时间也转给他处理。', basis: '依据：该房源资料 + 小区成交价锚' }], waiting: false };
   return S.chats[lid];
 }
 function blockMsg(c, text, who) {
   c.msgs.push({ k: 'me', t: maskContact(text), blocked: 1 });
-  c.msgs.push({ k: 'block', t: '已拦截：消息里含电话或微信号，没有发出，对方也不会看到。联系只能经平台中转。', who: who });
+  c.msgs.push({ k: 'block', t: '已拦截：消息里含电话、微信号或真实姓名，整条没有发出，对方也不会看到，已留痕。沟通请继续经 Bot 传话。', who: who, h: ' ' + PEND('Q11/N87') });
 }
 function ask(lid, text, demoRaw) {
   var c = chatOf(lid), l = getL(lid), a = D.anchors[l.c], w = a.w3 || a.w6;
   if (hasContact(text)) { blockMsg(c, text); save(); return; }
   c.msgs.push({ k: 'me', t: text });
-  var b = null;
+  var b = null, pr = /涨|跌|保证|承诺|稳赚|落户/.test(text), bg = /最低|再降|让|底价|砍价|便宜/.test(text), tm = /看房|时间|什么时候|几点/.test(text);
+  if (pr) {
+    c.msgs.push({ k: 'bot', t: '成交和价格走势我不做任何承诺，也不替房源负责中介表态，已升级给他本人。', basis: '依据：Bot 只答事实、不谈判、不承诺' });
+    c.msgs.push({ k: 'relay', q: '有中介想了解：这套房后续价格走势和成交把握。', note: '承诺类问题不由 Bot 回答，已升级给房源负责中介本人。升级阈值 ' + PEND('T47') });
+    c.waiting = 'price'; save(); return;
+  }
+  if (bg) {
+    c.msgs.push({ k: 'bot', t: '价格能不能再让，我不谈判，也不报底价，已升级给房源负责中介本人。', basis: '依据：议价一律升级中介本人' });
+    c.msgs.push({ k: 'relay', q: '有中介想了解：这套房的价格是否还有商量空间。', note: '议价一律由房源负责中介本人处理。升级阈值 ' + PEND('T47') });
+    c.waiting = 'price'; save(); return;
+  }
+  if (tm) {
+    c.msgs.push({ k: 'relay', q: '有中介想了解：这套房什么时候可以看。', note: '看房时间要由房源负责中介来定，我不替他答。时间来源 ' + PEND('N84') });
+    c.waiting = 'time'; save(); return;
+  }
   if (/满五|唯一|产权/.test(text)) b = { t: '这套房' + l.faq.five + '。', basis: '依据房源资料，范围待定（Q3）' };
   else if (/税/.test(text)) b = { t: l.faq.tax, basis: '依据：房源资料' };
-  else if (/成交|贵|同小区|行情/.test(text) && !/最低|再降|让/.test(text)) b = { t: w ? '这套挂牌 ' + l.price + '万；同小区近期真实成交区间约 ' + w.lo + '–' + w.hi + '万（' + (a.w3 ? '近3个月' : '近6个月') + ' ' + w.n + ' 套，示例数字）。挂牌价只是参考，成交价锚只用真实成交。' : '这个小区近期真实成交样本不足，暂时给不出参考区间，我不乱估。', basis: '依据：小区成交价锚（示例数字）' };
-  if (b) { c.msgs.push({ k: 'bot', t: b.t, basis: b.basis, go: b.go }); }
+  else if (/成交|贵|同小区|行情/.test(text)) b = { t: w ? '同小区近期真实成交区间约 <span class="nowrap">' + w.lo + '–' + w.hi + '万</span>。挂牌价不作估值依据，成交价锚只用真实成交。' : '这个小区近期真实成交样本不足，暂时给不出参考区间，我不乱估。', html: !!w, basis: w ? '依据：小区成交价锚 · 统计窗口 ' + (a.w3 ? '近3个月' : '近6个月') + ' ' + EX('T10') + ' · 成交 ' + w.n + ' 套 ' + EX('T11') : '依据：小区成交价锚 · 样本不足 ' + EX('T11') };
+  if (b) { c.msgs.push({ k: 'bot', t: b.t, basis: b.basis, html: b.html }); }
   else {
-    var tm = /看房|时间|什么时候|几点/.test(text);
-    c.msgs.push({ k: 'relay', q: tm ? '有中介想了解：这套房什么时候可以看。' : (/最低|再降|让/.test(text) ? '有中介想了解：这套房的价格是否还有商量空间。' : '有中介想了解：' + text.replace(/[？?]/g, '') + '。'), note: tm ? '看房时间要由房源负责中介来定，我不替他答。' : '' });
-    c.waiting = tm ? 'time' : 'price';
+    c.msgs.push({ k: 'relay', q: '有中介想了解：' + esc(text.replace(/[？?]/g, '')) + '。', note: '这个问题我答不了，已脱敏转给房源负责中介。' });
+    c.waiting = 'price';
   }
   save();
 }
 function demoReply(lid) {
   var c = chatOf(lid); if (!c.waiting) return;
-var tm = c.waiting === 'time';
-  var clean = tm ? '明天 15:30 可以看房。' : '可以小让一点，具体幅度见面再谈。';
-  c.msgs.push({ k: 'check', raw: tm ? '明天 15:30 可以，打我电话 138**** 约' : '可以小让一点，细节加我微信 wx**** 聊', found: tm ? '电话号码' : '微信号', clean: clean });
-  c.msgs.push({ k: 'peer', t: clean, who: getL(lid).owner === 'me' ? D.me.name : getL(lid).owner });
+  var tm = c.waiting === 'time';
+  c.msgs.push({ k: 'check', found: tm ? '电话号码' : '微信号' });
+  c.msgs.push({ k: 'peer', t: tm ? '明天 15:30 可以看房。' : '这套房的价格由我本人来谈，你告诉我客户的大致档位就行。', who: getL(lid).owner === 'me' ? D.me.name : getL(lid).owner });
   if (tm && !c.msgs.some(function (m) { return m.k === 'book'; })) c.msgs.push({ k: 'book' });
   c.waiting = false; save();
 }
@@ -182,7 +194,7 @@ V.bot = function (r, pg) {
   var l = getL(r.arg), c = D.communities[l.c], ch = chatOf(l.id);
   setNav({ title: 'Bot · 房源值班员' }); setTabs('msg', true);
   pg.style.overflow = 'hidden';
-  var h = '<div class="chatwrap"><div class="blindbar">' + blind(24) + '<span>对方客户身份已隐藏，双方客户互不可见；沟通经 Bot 中转，电话和微信号会被当场拦截。</span></div><div class="chat" id="chatbox">' +
+  var h = '<div class="chatwrap"><div class="blindbar">' + blind(24) + '<span>对方客户身份已隐藏，双方客户互不可见；沟通经 Bot 中转，电话、微信号、真实姓名会被当场拦截。</span></div><div class="chat" id="chatbox">' +
     '<div class="refcard"><div class="th">' + cover(l.hue) + '</div><div style="flex:1"><div style="font-weight:600">' + c.name + ' · ' + l.title + '</div><div class="muted">' + l.price + '万 · 房源负责中介：' + ownerName(l) + '</div></div></div>';
   ch.msgs.forEach(function (m) { h += msgHtml(m, l); });
   h += '<div class="chips">';
@@ -196,11 +208,11 @@ V.bot = function (r, pg) {
 };
 function msgHtml(m, l) {
   if (m.k === 'me') return '<div class="msg me"><div class="ava">我</div><div><div class="bub' + (m.blocked ? ' bad' : '') + '">' + esc(m.t) + '</div>' + (m.blocked ? '<div class="tinyred">未发送</div>' : '') + '</div></div>';
-  if (m.k === 'bot') return '<div class="msg"><div class="ava">Bot</div><div><div class="bub">' + esc(m.t) + '</div>' + (m.basis ? '<div class="basis">' + m.basis + '</div>' : '') + '</div></div>';
-  if (m.k === 'peer') return '<div class="msg"><div class="ava peer">' + esc(m.who.charAt(0)) + '</div><div><div class="bub">' + esc(m.t) + '</div><div class="basis">' + esc(m.who) + ' · 经 Bot 检查后转达</div></div></div>';
-  if (m.k === 'relay') return '<div class="relay"><div class="t">传声筒 · 已脱敏转给房源负责中介</div><div class="q">「' + esc(m.q) + '」</div>' + (m.note ? '<div class="muted">' + m.note + '</div>' : '') + '<div class="muted">已去掉：你的姓名、你客户的任何信息、联系方式。等待对方回复。</div></div>';
-  if (m.k === 'check') return '<div class="relay chk"><div class="t">传声筒 · 对方回复经 Bot 检查</div><div class="q">原话：「' + esc(m.raw) + '」</div><div class="found">发现' + m.found + '，已拦截并删除这部分</div><div class="muted">递给你的内容：「' + esc(m.clean) + '」</div></div>';
-  if (m.k === 'block') return '<div class="blockcard"><b>⛔ 已拦截</b><div>' + esc(m.t) + '</div></div>';
+  if (m.k === 'bot') return '<div class="msg"><div class="ava">Bot</div><div><div class="bub">' + (m.html ? m.t : esc(m.t)) + '</div>' + (m.basis ? '<div class="basis">' + m.basis + '</div>' : '') + '</div></div>';
+  if (m.k === 'peer') return '<div class="msg"><div class="ava peer">' + esc(m.who.charAt(0)) + '</div><div><div class="bub">' + esc(m.t) + '</div><div class="basis">' + esc(m.who) + ' · 已经 Bot 检查：无联系方式、无承诺性表述 ' + PEND('N78') + '</div></div></div>';
+  if (m.k === 'relay') return '<div class="relay"><div class="t">传声筒 · 已脱敏转给房源负责中介</div><div class="q">「' + m.q + '」</div>' + (m.note ? '<div class="muted">' + m.note + '</div>' : '') + '<div class="muted">已去掉：你的姓名、你客户的任何信息、联系方式。等待对方回复。</div></div>';
+  if (m.k === 'check') return '<div class="relay chk"><div class="t">传声筒 · 对方回复经 Bot 检查</div><div class="found">对方这条回复含' + m.found + '，整条没有递给你，已请对方重发 ' + PEND('Q11/N87') + '</div><div class="muted">重发后的内容已通过检查，见下方。检查范围 ' + PEND('Q10') + '</div></div>';
+  if (m.k === 'block') return '<div class="blockcard"><b>⛔ 已拦截</b><div>' + esc(m.t) + (m.h || '') + '</div></div>';
   if (m.k === 'book') return bookCardHtml(l.id);
   return '';
 }
@@ -208,11 +220,11 @@ function bookCardHtml(lid) {
   var l = getL(lid), c = D.communities[l.c], bk = S.bk[lid] || (S.bk[lid] = { slot: null, done: false });
   var h = '<div class="dcard" style="margin:8px 0">';
   if (bk.done) {
-    h += '<div class="t">已预约</div><div class="muted">' + esc(bk.slot) + ' · ' + c.name + '<br>到场后记得签到。沟通方式：双方经 Bot 传话。</div>';
+    h += '<div class="t">已预约</div><div class="muted">' + esc(bk.slot) + ' · ' + c.name + '<br>到场后记得签到。沟通方式：双方经 Bot 传话。Bot 会在带看前提醒双方 ' + PEND('N83') + '。</div>';
     h += '<div class="sp"></div><button class="btn" data-go="#/share/' + lid + '">生成客户版页面发给客户</button>';
     return h + '</div>';
   }
-  h += '<div class="t">预约带看</div><div class="muted">双方经 Bot 传话。看房时间由谁提供 ' + PEND('Q3') + '，这里的时段只是演示示例。</div>';
+  h += '<div class="t">预约带看</div><div class="muted">双方经 Bot 传话，Bot 只转达时段和提醒。看房时间由谁提供 ' + PEND('Q3') + '，来源 ' + PEND('N84') + '；谁来确认时段 ' + PEND('N83') + '。这里的时段只是演示示例。</div>';
   if (!bk.confirming) {
     D.slots.forEach(function (d) {
       h += '<div class="slotday">' + d.day + '</div>';
@@ -333,8 +345,9 @@ V.bench = function (r, pg) {
   if (pendingDemand()) {
     h += '<div class="card pad row" data-go="#/demand" style="border-color:#f0c36d;background:#fff8e8"><div><div class="h2" style="margin:0">待确认需求（1）</div><div class="muted">确认之后才会进入需求池，并出现可抢的匹配。</div></div><span class="muted">去确认 ›</span></div>';
   }
-  h += '<div class="h2" style="margin:14px 14px 0">今日待抢单</div>';
   var leads = openLeads();
+  if (leads.length && !S.notifOff) h += '<div class="card pad" style="background:#f3fcf7"><div class="row"><b>Bot · 匹配通知</b><button class="btn sm line" data-act="notifOff">关闭通知</button></div><div style="margin:6px 0">新上架的 ' + D.communities[leads[0].l.c].name + ' ' + leads[0].l.price + '万，命中你记录的一条需求档位。想了解抢单规则，可以直接问我。</div><div class="muted">通知里不带任何客户身份。打扰边界 ' + PEND('N82') + '</div><div class="sp"></div><button class="btn sm" data-act="grabQ">问问抢单规则</button></div>';
+  h += '<div class="h2" style="margin:14px 14px 0">今日待抢单</div>';
   if (!leads.length) h += '<div class="card pad muted">还没有可抢的匹配。用「我的」里的需求翻译官记录并确认客户需求后，匹配会出现在这里。</div>';
   leads.forEach(function (g) {
     var got = S.grabbed[g.id], l = g.l, c = D.communities[l.c];
@@ -614,6 +627,8 @@ $('phone').addEventListener('click', function (e) {
     case 'role': S.role = v; save(); toast('已切换为' + (v === 'shooter' ? '拍摄服务者' : '中介') + '身份'); go(v === 'shooter' ? '#/shooter' : '#/me'); render(); break;
     case 'grab': S.grabbed[id] = 1; save(); render(); (function () { var g = openLeads().filter(function (x) { return x.id === id; })[0]; sheet('<div style="text-align:center"><div class="result" style="padding:6px"><div class="ic">✓</div><h2>抢单成功</h2></div></div><p style="line-height:1.7">已抢到，独占窗口 ' + EX('T04') + ' 示例 2 小时。房东身份保持隐藏，你和对方只能经 Bot 中转沟通。</p><div class="pref" style="margin:10px 0"><b>窗口内需完成「有效动作」</b>（以下为示例，T27 未定）' + EX('T27') + '<br>· 经平台中转联系<br>· 预约带看</div><div class="muted" style="margin-bottom:12px">分佣比例 ' + EX('T01') + ' 未定，成交后按规则走持牌支付分账。</div><button class="btn" data-go="#/bot/' + g.l.id + '">咨询（Bot 代答）</button><div class="sp"></div><button class="btn line" data-act="closeSheet">知道了</button>'); })(); break;
     case 'closeSheet': closeSheet(); break;
+    case 'notifOff': S.notifOff = true; save(); toast('已关闭对话式匹配通知，待抢单仍可看到匹配'); render(); break;
+    case 'grabQ': sheet('<div style="line-height:1.7"><b>Bot · 抢单规则答疑</b><p>先抢先得，抢到后才开始计算独占窗口 ' + EX('T04') + '。抢到后你和房源负责中介只经 Bot 传话，对方客户身份保持隐藏。</p><p class="muted">议价和承诺类问题我不谈判，会转给房源负责中介本人。</p><button class="btn line" data-act="closeSheet">知道了</button></div>'); break;
     case 'spack': S.sh.pack = v; render(); break;
     case 'sslot': S.sh.slot = v; render(); break;
     case 'snext': S.sh.step++; render(); break;

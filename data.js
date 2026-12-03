@@ -31,9 +31,8 @@ window.DATA = {
   ],
   batchSecs: 2400,
   leads: [
-    { id: 'g1', lid: 'l1', demands: 1, budget: '110–130万档', area: '东城区', type: '三居', line: '刚上架且贴合你的客户' },
     { id: 'g2', lid: 'l2', demands: 1, budget: '80–100万档', area: '西城区', type: '两居', line: '近期活跃，已看过 2 套同类房源' },
-    { id: 'g3', lid: 'l3', demands: 1, budget: '150万以上档', area: '老城区', type: '四居', line: '四居需求明确' }
+    { id: 'g3', lid: 'l3', demands: 1, budget: '160万以上档', area: '老城区', type: '四居', line: '四居需求明确' }
   ],
   msgs: [
     { id: 'm1', name: 'AI 助理', last: '想先了解下你的预算？', who: 'bot', to: '#/bot/l1' },

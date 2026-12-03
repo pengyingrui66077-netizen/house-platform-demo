@@ -231,3 +231,10 @@ input{font:inherit;outline:0;border:0}
 
 .ex.pend{background:#8a8f98}
 .btn.sm.gray{height:28px;font-size:12px;margin-left:8px;white-space:nowrap}
+
+/* v0.2 nav/card tweaks */
+.side{bottom:70px;gap:6px;max-width:58px}
+.side button{width:auto;min-width:46px;max-width:58px;font-size:10px;line-height:1.15;gap:1px}
+.side button b{font-size:22px}
+.side button .ex{margin-top:1px;padding:0 4px;font-size:9px;line-height:15px;height:15px;border-radius:3px}
+.chat .dcard{margin:8px 0;max-width:100%}

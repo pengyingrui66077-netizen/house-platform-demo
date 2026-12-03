@@ -5,7 +5,9 @@ var $ = function (id) { return document.getElementById(id); };
 var KEY = 'hp-demo-v2';
 var S;
 try { S = JSON.parse(sessionStorage.getItem(KEY)); } catch (e) { S = null; }
-if (!S) S = { role: 'agent', likes: {}, favs: {}, published: [], bookings: [], grabbed: {}, demands: [], dchat: null, chats: {}, shoots: [JSON.parse(JSON.stringify(D.seedShoot))], sh: { pack: null, slot: null, step: 1, lid: 'l2' }, upgraded: {}, pub: { media: 0, sample: 'A', price: 89, step: 1 }, bk: {}, hintClosed: false, evDone: false };
+if (!S) S = { role: 'agent', likes: {}, favs: {}, cands: {}, published: [], bookings: [], grabbed: {}, demands: [], dchat: null, chats: {}, shoots: [JSON.parse(JSON.stringify(D.seedShoot))], sh: { pack: 'full', slot: null, step: 1, lid: 'l2' }, upgraded: {}, pub: { media: 0, sample: 'A', price: 89, step: 1 }, bk: {}, hintClosed: false, evDone: false };
+if (!S.cands) S.cands = {};
+if (!S.favs) S.favs = {};
 function save() { try { sessionStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
@@ -65,7 +67,7 @@ function setNav(o) {
 }
 function setTabs(cur, hide) {
   var t = $('tabbar'); t.className = 'tabbar' + (hide ? ' hide' : '');
-  var items = S.role === 'shooter' ? [['shooter', '⚡', '接单'], ['me', '☺', '我的']] : [['home', '▦', '刷房'], ['bench', '⚡', '工作台'], ['publish', '＋', '发布', 1], ['msg', '✉', '消息'], ['me', '☺', '我的']];
+  var items = S.role === 'shooter' ? [['shooter', '⚡', '接单'], ['me', '☺', '我的']] : [['home', '▦', '刷房'], ['publish', '＋', '发布', 1], ['msg', '✉', '消息'], ['me', '☺', '我的']];
   t.innerHTML = items.map(function (i) { return '<button class="' + (i[3] ? 'plus ' : '') + (cur === i[0] ? 'on' : '') + '" data-go="#/' + i[0] + '"><b>' + i[1] + '</b>' + i[2] + '</button>'; }).join('');
 }
 var toastT, lastHash = '';
@@ -95,7 +97,6 @@ V.home = function (r, pg) {
   setNav({ home: 1 }); setTabs('home');
   var h = '';
   if (!S.hintClosed) h += '<div class="demo-bar">演示原型 · 数据均为模拟 · 带「' + EX('', '示例') + '」的数字还没定。<a data-act="hint" style="color:#a15c00;text-decoration:underline">知道了</a></div>';
-  h += '<div class="strip"><button data-go="#/bench"><b>' + openLeads().length + '</b>待抢单</button><button data-go="#/demand"><b>＋</b>记录客户需求</button><button data-go="#/orders"><b>' + myShoots().length + '</b>拍摄订单</button></div>';
   listingsAll().forEach(function (l, i) {
     h += listingCard(l);
     if (i === 1) h += dealCard(D.deals[0]);
@@ -112,10 +113,13 @@ function listingCard(l) {
     (l.fresh ? '<span class="new">刚发布</span>' : '') + '<span class="tier t-' + t + '">' + TIERN[t] + '</span>' + (mine(l) ? '<span class="mine">我的房源</span>' : '') +
     '<div class="side"><button class="' + on(S.likes, l.id) + '" data-act="like" data-id="' + l.id + '"><b>♡</b>' + (l.likes + (S.likes[l.id] ? 1 : 0)) + '</button>' +
     '<button class="' + on(S.favs, l.id) + '" data-act="fav" data-id="' + l.id + '"><b>☆</b>收藏</button>' +
-    '<button data-act="chat" data-id="' + l.id + '"><b>💬</b>咨询</button></div>' +
+    '<button class="' + on(S.cands, l.id) + '" data-act="cand" data-id="' + l.id + '"><b>⚑</b>候选<span class="ex pend" title="N80：加入候选与已确认需求如何绑定，待定，演示不当作已定规则">N80 待定</span></button>' +
+    '<button data-act="chat" data-id="' + l.id + '"><b>💬</b>咨询</button>' +
+    (mine(l) ? (t === 'pro' ? '' : '<button data-go="#/shoot/' + l.id + '"><b>📷</b>拍摄</button>') : '<button data-go="#/share/' + l.id + '"><b>↗</b>客户版</button>') +
+    '</div>' +
     '<div class="ov"><div class="pr">' + l.price + '万<small>总价</small></div><div class="cm">' + c.name + ' · ' + c.area + '</div><div class="hk">' + esc(l.hook) + '</div></div></div>' +
     '<div class="refrow"><span>' + priceRef(l) + '</span></div>' +
-    '<div class="linkrow"><a data-go="#/anchor/' + l.c + '">成交价锚 ›</a>' + (mine(l) ? (t === 'pro' ? '' : '<a data-go="#/shoot/' + l.id + '">下拍摄单 ›</a>') : '<a data-go="#/share/' + l.id + '">生成客户版页面 ›</a>') + '</div></div>';
+    '<div class="linkrow"><a data-go="#/anchor/' + l.c + '">成交价锚 ›</a></div></div>';
 }
 function dealCard(d) {
   var c = D.communities[d.c];
@@ -171,6 +175,7 @@ var tm = c.waiting === 'time';
   var clean = tm ? '明天 15:30 可以看房。' : '可以小让一点，具体幅度见面再谈。';
   c.msgs.push({ k: 'check', raw: tm ? '明天 15:30 可以，打我电话 138**** 约' : '可以小让一点，细节加我微信 wx**** 聊', found: tm ? '电话号码' : '微信号', clean: clean });
   c.msgs.push({ k: 'peer', t: clean, who: getL(lid).owner === 'me' ? D.me.name : getL(lid).owner });
+  if (tm && !c.msgs.some(function (m) { return m.k === 'book'; })) c.msgs.push({ k: 'book' });
   c.waiting = false; save();
 }
 V.bot = function (r, pg) {
@@ -191,12 +196,38 @@ V.bot = function (r, pg) {
 };
 function msgHtml(m, l) {
   if (m.k === 'me') return '<div class="msg me"><div class="ava">我</div><div><div class="bub' + (m.blocked ? ' bad' : '') + '">' + esc(m.t) + '</div>' + (m.blocked ? '<div class="tinyred">未发送</div>' : '') + '</div></div>';
-  if (m.k === 'bot') return '<div class="msg"><div class="ava">Bot</div><div><div class="bub">' + esc(m.t) + '</div>' + (m.basis ? '<div class="basis">' + m.basis + '</div>' : '') + (m.go ? '<button class="chip" style="margin-top:6px" data-go="' + m.go + '">去预约带看</button>' : '') + '</div></div>';
+  if (m.k === 'bot') return '<div class="msg"><div class="ava">Bot</div><div><div class="bub">' + esc(m.t) + '</div>' + (m.basis ? '<div class="basis">' + m.basis + '</div>' : '') + '</div></div>';
   if (m.k === 'peer') return '<div class="msg"><div class="ava peer">' + esc(m.who.charAt(0)) + '</div><div><div class="bub">' + esc(m.t) + '</div><div class="basis">' + esc(m.who) + ' · 经 Bot 检查后转达</div></div></div>';
   if (m.k === 'relay') return '<div class="relay"><div class="t">传声筒 · 已脱敏转给房源负责中介</div><div class="q">「' + esc(m.q) + '」</div>' + (m.note ? '<div class="muted">' + m.note + '</div>' : '') + '<div class="muted">已去掉：你的姓名、你客户的任何信息、联系方式。等待对方回复。</div></div>';
   if (m.k === 'check') return '<div class="relay chk"><div class="t">传声筒 · 对方回复经 Bot 检查</div><div class="q">原话：「' + esc(m.raw) + '」</div><div class="found">发现' + m.found + '，已拦截并删除这部分</div><div class="muted">递给你的内容：「' + esc(m.clean) + '」</div></div>';
   if (m.k === 'block') return '<div class="blockcard"><b>⛔ 已拦截</b><div>' + esc(m.t) + '</div></div>';
+  if (m.k === 'book') return bookCardHtml(l.id);
   return '';
+}
+function bookCardHtml(lid) {
+  var l = getL(lid), c = D.communities[l.c], bk = S.bk[lid] || (S.bk[lid] = { slot: null, done: false });
+  var h = '<div class="dcard" style="margin:8px 0">';
+  if (bk.done) {
+    h += '<div class="t">已预约</div><div class="muted">' + esc(bk.slot) + ' · ' + c.name + '<br>到场后记得签到。沟通方式：双方经 Bot 传话。</div>';
+    h += '<div class="sp"></div><button class="btn" data-go="#/share/' + lid + '">生成客户版页面发给客户</button>';
+    return h + '</div>';
+  }
+  h += '<div class="t">预约带看</div><div class="muted">双方经 Bot 传话。看房时间由谁提供 ' + PEND('Q3') + '，这里的时段只是演示示例。</div>';
+  if (!bk.confirming) {
+    D.slots.forEach(function (d) {
+      h += '<div class="slotday">' + d.day + '</div>';
+      d.times.forEach(function (t) {
+        var k = d.day + ' ' + t.t;
+        h += '<button class="slot' + (t.full ? ' full' : '') + (bk.slot === k ? ' on' : '') + '" ' + (t.full ? '' : 'data-act="slot" data-id="' + lid + '" data-v="' + k + '"') + '>' + t.t + '</button>';
+      });
+    });
+    h += '<div class="muted" style="margin-top:6px">灰色为已约满。</div>';
+    if (bk.slot) h += '<div class="sp"></div><button class="btn" data-act="bkNext" data-id="' + lid + '">确认这个时段</button>';
+  } else {
+    h += '<div class="drow"><span>时间</span><b>' + bk.slot + '</b></div><div class="drow"><span>地点</span><b>' + c.name + '</b></div><div class="drow"><span>对接中介</span><b>' + ownerName(l) + '</b></div><div class="drow"><span>沟通方式</span><b>双方经 Bot 传话</b></div>';
+    h += '<div class="sp"></div><button class="btn" data-act="bkOk" data-id="' + lid + '">确认预约</button><div class="sp"></div><button class="btn gray" data-act="bkBack" data-id="' + lid + '">改时间</button>';
+  }
+  return h + '</div>';
 }
 function doSend(lid) {
   var i = $('inp'); var v = i.value.trim(); if (!v) return;
@@ -265,7 +296,7 @@ function demandCardHtml(c) {
 }
 V.demand = function (r, pg) {
   var c = dch();
-  setNav({ title: 'Bot · 需求翻译官' }); setTabs('bench', true);
+  setNav({ title: 'Bot · 需求翻译官' }); setTabs('me', true);
   pg.style.overflow = 'hidden';
   var h = '<div class="chatwrap"><div class="chat" id="chatbox">';
   c.msgs.forEach(function (m) { h += msgHtml(m); });
@@ -291,13 +322,20 @@ function openLeads() {
 }
 
 /* ---------- 工作台 ---------- */
+function pendingDemand() {
+  var c = S.dchat;
+  return !!(c && !c.ok && c.msgs && c.msgs.some(function (m) { return m.k === 'me'; }));
+}
 V.bench = function (r, pg) {
-  setNav({ title: '中介工作台' }); setTabs('bench');
+  setNav({ title: '中介工作台' }); setTabs('me');
   if (S.batchLeft == null) S.batchLeft = D.batchSecs;
-  var h = '<div class="demo-bar">抢到后才开始计算独占窗口（示例 2 小时，' + EX('T04') + ' 未定）。没有录入需求的中介没有抢单资格。</div>';
-  h += '<div class="row" style="padding:12px 14px 0"><div class="h2" style="margin:0">今日待抢单</div><button class="btn sm" data-go="#/demand">＋ 记录客户需求</button></div>';
+  var h = '<div class="demo-bar">抢到后才开始计算独占窗口（示例 2 小时，' + EX('T04') + ' 未定）。没有录入需求的中介没有抢单资格。工作台只放待抢单、素材包和消息。</div>';
+  if (pendingDemand()) {
+    h += '<div class="card pad row" data-go="#/demand" style="border-color:#f0c36d;background:#fff8e8"><div><div class="h2" style="margin:0">待确认需求（1）</div><div class="muted">确认之后才会进入需求池，并出现可抢的匹配。</div></div><span class="muted">去确认 ›</span></div>';
+  }
+  h += '<div class="h2" style="margin:14px 14px 0">今日待抢单</div>';
   var leads = openLeads();
-  if (!leads.length) h += '<div class="card pad muted">先用「需求翻译官」记录客户需求，匹配到的房源会出现在这里。</div>';
+  if (!leads.length) h += '<div class="card pad muted">还没有可抢的匹配。用「我的」里的需求翻译官记录并确认客户需求后，匹配会出现在这里。</div>';
   leads.forEach(function (g) {
     var got = S.grabbed[g.id], l = g.l, c = D.communities[l.c];
     var time = got ? '<div class="muted">独占窗口 ' + EX('T04') + '</div><div class="cd" data-cd="7200">' + fmt(7200) + '</div>' : '<div class="muted">本批剩余抢单时间 ' + EX('N34') + '</div><div class="cd" data-cd="' + S.batchLeft + '">' + fmt(S.batchLeft) + '</div>';
@@ -305,38 +343,20 @@ V.bench = function (r, pg) {
       '<div style="margin:2px 0 6px;color:var(--tx2)">匹配你名下 1 条需求</div><div class="tags"><span class="tag g">' + budgetTag(g.dm.budget) + '</span><span class="tag">' + g.dm.area + '</span><span class="tag">' + g.dm.type + '</span></div>' + time + '</div>' +
       '<button class="grabbtn" ' + (got ? 'disabled>已抢到' : 'data-act="grab" data-id="' + g.id + '">抢') + '</button></div>' +
       '<div class="blindrow" style="margin-top:8px">' + blind(30) + '<div class="muted">房东身份已隐藏，对方客户看不到你的客户。</div></div></div>';
-    if (got) h += '<div class="nextrow"><button class="btn sm line" data-go="#/bot/' + l.id + '">咨询（Bot 代答）</button><button class="btn sm line" data-go="#/book/' + l.id + '">预约带看</button><button class="btn sm" data-go="#/share/' + l.id + '">客户版页面</button></div>';
+    if (got) h += '<div class="nextrow"><button class="btn sm line" data-go="#/bot/' + l.id + '">咨询（经 Bot 传话）</button><button class="btn sm" data-go="#/share/' + l.id + '">客户版页面</button></div>';
   });
-  h += '<div class="h2" style="margin:14px 14px 0">我的需求池（' + allDemands().length + '）</div>';
-  allDemands().forEach(function (dm) { h += '<div class="card pad"><div class="tags" style="margin:0"><span class="tag g">' + budgetTag(dm.budget) + '</span><span class="tag">' + dm.area + '</span><span class="tag">' + dm.type + '</span><span class="tag">' + (dm.time || '时限待定') + '</span></div><div class="muted">只有匿名标签进入匹配，客户身份仅你和平台可见。</div></div>'; });
-  h += '<div class="h2" style="margin:14px 14px 0">我的房源 · 对方中介的兴趣</div>';
-  h += '<div class="card pad"><div style="font-weight:700;margin-bottom:6px">锦绣花园 2室 89万 · 2 位中介想对接</div>' +
-    '<div class="blindrow">' + blind(34) + '<div><b>对方客户 · 身份已隐藏</b><div class="tags" style="margin:4px 0 0"><span class="tag g">80–100万档</span><span class="tag">西城区</span><span class="tag">两居</span></div></div></div>' +
-    '<div class="blindrow">' + blind(34) + '<div><b>对方客户 · 身份已隐藏</b><div class="tags" style="margin:4px 0 0"><span class="tag g">80–100万档</span><span class="tag">西城区</span><span class="tag">两居</span></div></div></div>' +
-    '<div class="muted" style="margin-top:6px">对方客户身份已隐藏，双方客户互不可见，你只能看到需求档位。Bot 值班员已替你答复 3 次，转给你的 1 条已脱敏。</div></div>';
-  h += '<div class="card pad row" data-go="#/orders"><div><div class="h2" style="margin:0">我的拍摄订单（' + myShoots().length + '）</div><div class="muted">为房源下单全景或视频</div></div><span class="muted">›</span></div>';
-  h += '<div class="card pad row" data-go="#/brand"><div><div class="h2" style="margin:0">个人品牌与客户版页面</div><div class="muted">转发给客户的页面只带你本人品牌</div></div><span class="muted">›</span></div>';
+  h += '<div class="h2" style="margin:14px 14px 0">今日素材包</div>' + matCard();
+  h += '<div class="h2" style="margin:14px 14px 0">消息</div>';
+  D.msgs.slice(0, 3).forEach(function (m) {
+    h += '<div class="ml" data-go="' + m.to + '"><div class="ava">' + (m.name.indexOf('Bot') === 0 ? 'Bot' : m.name.charAt(0)) + '</div><div style="flex:1"><div class="t">' + m.name + '</div><div class="s">' + m.last + '</div></div></div>';
+  });
+  h += '<div class="muted" style="padding:8px 16px 16px"><a style="color:var(--g)" data-go="#/msg">打开全部消息 ›</a></div>';
   pg.innerHTML = h; tick();
 };
 
+/* ---------- 预约带看：不再进入独立页，改到传声筒对话内 ---------- */
 /* ---------- 预约带看（中介带客户看房，选房源负责中介开放的时段） ---------- */
-V.book = function (r, pg) {
-  var l = getL(r.arg), c = D.communities[l.c], bk = S.bk[l.id] || (S.bk[l.id] = { slot: null, done: false });
-  setNav({ title: '预约带看' }); setTabs('bench', true);
-  var step = bk.done ? 3 : (bk.confirming ? 2 : 1);
-  var h = steps(['选时段', '确认', '已预约'], step);
-  h += '<div class="card pad"><b>' + c.name + '</b> · ' + l.title + '<div class="muted">' + l.price + '万 · 房源负责中介：' + ownerName(l) + '</div></div>';
-  if (step === 1) {
-    h += '<div class="card pad"><div class="h2">选一个房源负责中介已开放的时段</div>';
-    D.slots.forEach(function (d) { h += '<div class="slotday">' + d.day + '</div>'; d.times.forEach(function (t) { var k = d.day + ' ' + t.t; h += '<button class="slot' + (t.full ? ' full' : '') + (bk.slot === k ? ' on' : '') + '" ' + (t.full ? '' : 'data-act="slot" data-id="' + l.id + '" data-v="' + k + '"') + '>' + t.t + '</button>'; }); });
-    h += '<div class="muted">灰色为已约满。看房时间由谁提供 ' + PEND('Q3') + '，这里的时段只是演示示例。</div></div><div style="padding:0 12px"><button class="btn" ' + (bk.slot ? 'data-act="bkNext" data-id="' + l.id + '"' : 'disabled') + '>下一步</button></div>';
-  } else if (step === 2) {
-    h += '<div class="card pad"><div class="h2">预约确认</div><div class="drow"><span>时间</span><b>' + bk.slot + '</b></div><div class="drow"><span>地点</span><b>' + c.name + '</b></div><div class="drow"><span>对接中介</span><b>' + ownerName(l) + '</b></div><div class="drow"><span>沟通方式</span><b>双方经 Bot 传话</b></div><div class="muted" style="margin-top:8px">到场后双方在平台内定位签到并确认；你的客户信息不会给到对方。</div></div><div style="padding:0 12px"><button class="btn" data-act="bkOk" data-id="' + l.id + '">确认预约</button><div class="sp"></div><button class="btn gray" data-act="bkBack" data-id="' + l.id + '">改时间</button></div>';
-  } else h += '<div class="result"><div class="ic">✓</div><h2>已预约</h2><p>' + bk.slot + ' · ' + c.name + '<br>到场后记得签到。</p></div><div style="padding:14px 12px"><button class="btn" data-go="#/bench">回工作台</button><div class="sp"></div><button class="btn line" data-go="#/share/' + l.id + '">生成客户版页面发给客户</button></div>';
-  pg.innerHTML = h;
-};
-
-/* ---------- 客户版转发页（个人品牌，不含平台品牌） ---------- */
+V.book = function (r, pg) { go('#/bot/' + (r.arg || 'l1')); };
 V.share = function (r, pg) {
   var l = getL(r.arg), c = D.communities[l.c], t = tierOf(l), me = D.me;
   setNav({ title: '客户版预览' }); setTabs('home', true);
@@ -352,7 +372,7 @@ V.share = function (r, pg) {
 V.brand = function (r, pg) {
   var me = D.me;
   setNav({ title: '个人品牌' }); setTabs('me', true);
-  var h = '<div class="card pad"><div class="h2">客户版页面只带这一套品牌</div><div class="row" style="justify-content:flex-start;gap:12px"><div class="sp-ava" style="background:#c9a15b">' + me.mono + '</div><div><b>' + me.name + '</b><div class="muted">' + me.shop + '</div></div></div><div class="muted" style="margin-top:8px">姓名、头像、个人小店名由你自己维护；客户版页面不出现平台品牌、房源方中介和平台内部信息。</div></div>';
+  var h = '<div class="card pad"><div class="h2">客户版页面只带这一套品牌</div><div class="row" style="justify-content:flex-start;gap:12px"><div class="sp-ava" style="background:#c9a15b">' + me.mono + '</div><div><b>' + me.name + '</b><div class="muted">' + me.shop + '</div></div></div><div class="muted" style="margin-top:8px">姓名、头像、个人小店名由你自己维护；客户版页面不出现平台品牌、房源方中介和平台内部信息。可维护字段与自愿公开的联系方式形态 ' + PEND('N81') + '，演示只用「微信联系我」按钮，不展示号码。</div></div>';
   h += '<div class="h2" style="margin:14px 14px 0">选一套房源，预览客户版</div>';
   listingsAll().forEach(function (l) { h += '<div class="card pad row" data-go="#/share/' + l.id + '"><div><b>' + D.communities[l.c].name + '</b> · ' + l.title + '<div class="muted">' + l.price + '万</div></div><span class="muted">预览 ›</span></div>'; });
   pg.innerHTML = h;
@@ -361,16 +381,17 @@ V.brand = function (r, pg) {
 /* ---------- 丙方拍摄下单（中介端） ---------- */
 function myShoots() { return S.shoots.filter(function (s) { return s.by === 'me'; }); }
 var SHN = ['待接单', '已接单', '已约定上门', '素材已上传', '质检通过，待你确认', '已确认，内容已挂载'];
-function pk(id) { return D.packs.filter(function (p) { return p.id === id; })[0]; }
+function pk(id) { return D.packs.filter(function (p) { return p.id === id; })[0] || D.packs[0]; }
 V.shoot = function (r, pg) {
   var l = getL(r.arg || S.sh.lid), c = D.communities[l.c], sh = S.sh;
-  if (sh.lid !== l.id) { sh.lid = l.id; sh.pack = null; sh.slot = null; sh.step = 1; }
-  setNav({ title: '下拍摄单' }); setTabs('bench', true);
+  if (sh.lid !== l.id) { sh.lid = l.id; sh.pack = 'full'; sh.slot = null; sh.step = 1; }
+  if (!sh.pack) sh.pack = 'full';
+  setNav({ title: '下拍摄单' }); setTabs('me', true);
   var h = steps(['选套餐', '选时段', '确认'], sh.step) + '<div class="card pad"><b>' + c.name + '</b> · ' + l.title + '<div class="muted">当前内容：' + TIERN[tierOf(l)] + '</div></div>';
   if (sh.step === 1) {
-    h += '<div class="card pad"><div class="h2">选拍摄套餐 ' + EX('T30') + '</div>';
+    h += '<div class="card pad"><div class="h2">付费档套餐 ' + EX('T30') + '</div>';
     D.packs.forEach(function (p) { h += '<button class="opt ' + (sh.pack === p.id ? 'on' : '') + '" data-act="spack" data-v="' + p.id + '"><span class="rd"></span><span style="flex:1"><b>' + p.name + '</b><br><span class="muted">' + p.desc + '</span></span><span><b>¥' + p.price + '</b>' + EX('T30') + '</span></button>'; });
-    h += '<div class="muted">拍摄三档定价、平台服务费比例均未定，数字仅为演示。</div></div><div style="padding:0 12px"><button class="btn" ' + (sh.pack ? 'data-act="snext"' : 'disabled') + '>下一步</button></div>';
+    h += '<div class="muted" style="margin-top:8px">AI 口播短视频由系统自动生成，无需下单。拍摄费与平台服务费 ' + EX('T31') + ' 均未定，数字仅为演示。</div></div><div style="padding:0 12px"><button class="btn" data-act="snext">下一步</button></div>';
   } else if (sh.step === 2) {
     h += '<div class="card pad"><div class="h2">选上门时段</div>';
     D.shootSlots.forEach(function (s) { h += '<button class="slot' + (sh.slot === s ? ' on' : '') + '" style="min-width:104px" data-act="sslot" data-v="' + s + '">' + s + '</button>'; });
@@ -506,8 +527,47 @@ V.me = function (r, pg) {
   var h = '<div class="mehead"><div class="ava">' + (sh ? '拍' : me.mono) + '</div><div><div style="font-size:17px;font-weight:700">' + (sh ? '拍摄服务者（示例）' : me.name + ' · ' + me.shop) + '</div><div class="muted">' + (sh ? '接单服务者 · 同一个人可同时是中介' : me.level + ' · 身份：中介') + '</div></div></div>';
   h += '<div class="seg"><button class="' + (!sh ? 'on' : '') + '" data-act="role" data-v="agent">中介</button><button class="' + (sh ? 'on' : '') + '" data-act="role" data-v="shooter">拍摄服务者</button></div><div class="card menu">';
   if (sh) h += '<div class="it" data-go="#/shooter">⚡ 去接单<span class="r">›</span></div><div class="it" data-go="#/onboard">🛡 入驻与保证金<span class="r">›</span></div>';
-  else h += '<div class="it" data-go="#/home">▦ 回首页刷房<span class="r">›</span></div><div class="it" data-go="#/bench">⚡ 中介工作台<span class="r">›</span></div><div class="it" data-go="#/brand">🪪 个人品牌与客户版页面<span class="r">预览 ›</span></div><div class="it" data-go="#/orders">📷 拍摄订单<span class="r">' + myShoots().length + ' 单</span></div><div class="it" data-go="#/anchor/c1/pub">📊 小区成交价锚<span class="r">两个出口 ›</span></div><div class="it" data-act="mybk">📅 我的预约<span class="r">' + S.bookings.length + ' 条</span></div><div class="it" data-go="#/onboard">🛡 入驻与保证金<span class="r">›</span></div>';
+  else {
+    var nc = Object.keys(S.cands).filter(function (k) { return S.cands[k]; }).length;
+    h += '<div class="it" data-go="#/bench">⚡ 中介工作台<span class="r">待抢单 ›</span></div>' +
+      '<div class="it" data-go="#/demand">✎ 记录客户需求<span class="r">需求翻译官 ›</span></div>' +
+      '<div class="it" data-go="#/pool">📋 我的需求池<span class="r">' + allDemands().length + ' 条</span></div>' +
+      '<div class="it" data-go="#/cands">⚑ 给客户的候选<span class="r">' + nc + ' 套 ' + PEND('N80') + '</span></div>' +
+      '<div class="it" data-go="#/interest">🏠 我的房源与对方兴趣<span class="r">›</span></div>' +
+      '<div class="it" data-go="#/brand">🪪 个人品牌与客户版页面<span class="r">预览 ›</span></div>' +
+      '<div class="it" data-go="#/orders">📷 拍摄订单<span class="r">' + myShoots().length + ' 单</span></div>' +
+      '<div class="it" data-go="#/anchor/c1/pub">📊 小区成交价锚<span class="r">两个出口 ›</span></div>' +
+      '<div class="it" data-act="mybk">📅 我的预约<span class="r">' + S.bookings.length + ' 条</span></div>' +
+      '<div class="it" data-go="#/onboard">🛡 入驻与保证金<span class="r">›</span></div>';
+  }
   h += '</div><div class="card pad muted"><b>关于示例值</b><br>带橙色「示例」标签的数值只是帮助理解的演示值，规则参数仍待定。所有数据均为模拟，界面不显示任何真实电话号码。</div>';
+  pg.innerHTML = h;
+};
+function candList() { return listingsAll().filter(function (l) { return S.cands[l.id]; }); }
+V.cands = function (r, pg) {
+  setNav({ title: '给客户的候选' }); setTabs('me', true);
+  var list = candList(), h = '<div class="demo-bar">加入候选与已确认需求如何绑定 ' + PEND('N80') + '，演示里不当作已定规则。</div>';
+  if (!list.length) h += '<div class="card pad muted">还没有候选。在内容流卡片右侧点「候选」即可加入。</div>';
+  list.forEach(function (l) {
+    var c = D.communities[l.c];
+    h += '<div class="card pad row"><div data-go="#/detail/' + l.id + '"><b>' + c.name + '</b> · ' + l.title + '<div class="muted">' + l.price + '万</div></div><div><button class="btn sm line" data-go="#/share/' + l.id + '">客户版</button></div></div>';
+  });
+  pg.innerHTML = h;
+};
+V.pool = function (r, pg) {
+  setNav({ title: '我的需求池' }); setTabs('me', true);
+  var h = '<div class="muted" style="padding:12px 14px 0">只有匿名标签进入匹配，客户身份仅你和平台可见。</div>';
+  if (!allDemands().length) h += '<div class="card pad muted">还没有已确认的需求。<a style="color:var(--g)" data-go="#/demand">去记录客户需求</a></div>';
+  allDemands().forEach(function (dm) { h += '<div class="card pad"><div class="tags" style="margin:0"><span class="tag g">' + budgetTag(dm.budget) + '</span><span class="tag">' + dm.area + '</span><span class="tag">' + dm.type + '</span><span class="tag">' + (dm.time || '时限待定') + '</span></div><div class="muted">对方中介只能看到这些档位，看不到客户本人。</div></div>'; });
+  h += '<div style="padding:12px"><button class="btn line" data-go="#/demand">再记一条需求</button></div>';
+  pg.innerHTML = h;
+};
+V.interest = function (r, pg) {
+  setNav({ title: '我的房源与对方兴趣' }); setTabs('me', true);
+  var h = '<div class="card pad"><div style="font-weight:700;margin-bottom:6px">锦绣花园 2室 89万 · 2 位中介想对接</div>' +
+    '<div class="blindrow">' + blind(34) + '<div><b>对方客户 · 身份已隐藏</b><div class="tags" style="margin:4px 0 0"><span class="tag g">80–100万档</span><span class="tag">西城区</span><span class="tag">两居</span></div></div></div>' +
+    '<div class="blindrow">' + blind(34) + '<div><b>对方客户 · 身份已隐藏</b><div class="tags" style="margin:4px 0 0"><span class="tag g">80–100万档</span><span class="tag">西城区</span><span class="tag">两居</span></div></div></div>' +
+    '<div class="muted" style="margin-top:6px">对方客户身份已隐藏，双方客户互不可见，你只能看到需求档位。Bot 值班员已替你答复 3 次，转给你的 1 条已脱敏。</div></div>';
   pg.innerHTML = h;
 };
 V.onboard = function (r, pg) {
@@ -532,6 +592,7 @@ $('phone').addEventListener('click', function (e) {
     case 'search': toast('已按你说的重排内容流（演示）'); break;
     case 'like': S.likes[id] = !S.likes[id]; save(); render(); break;
     case 'fav': S.favs[id] = !S.favs[id]; toast(S.favs[id] ? '已收藏' : '已取消收藏'); save(); render(); break;
+    case 'cand': S.cands[id] = !S.cands[id]; toast(S.cands[id] ? '已加入给客户的候选。和已确认需求如何绑定，待定（N80）' : '已移出候选'); save(); render(); break;
     case 'chat': go('#/bot/' + id); break;
     case 'say': ask(id, v); render(); break;
     case 'leak': ask(id, LEAK); render(); break;
@@ -556,10 +617,10 @@ $('phone').addEventListener('click', function (e) {
     case 'spack': S.sh.pack = v; render(); break;
     case 'sslot': S.sh.slot = v; render(); break;
     case 'snext': S.sh.step++; render(); break;
-    case 'sgo': S.shoots.push({ id: 's' + (S.shoots.length + 1), lid: S.sh.lid, pack: S.sh.pack, slot: S.sh.slot, st: 0, by: 'me' }); S.sh = { pack: null, slot: null, step: 1, lid: S.sh.lid }; save(); toast('已下单，等待拍摄服务者接单'); go('#/orders'); break;
+    case 'sgo': S.shoots.push({ id: 's' + (S.shoots.length + 1), lid: S.sh.lid, pack: S.sh.pack || 'full', slot: S.sh.slot, st: 0, by: 'me' }); S.sh = { pack: 'full', slot: null, step: 1, lid: S.sh.lid }; save(); toast('已下单，等待拍摄服务者接单'); go('#/orders'); break;
     case 'sgrab': S.shoots.forEach(function (s) { if (s.id === id) s.st = 1; }); toast('接单成功，独占接单窗口时长未定'); save(); render(); break;
     case 'sstep': S.shoots.forEach(function (s) { if (s.id === id) s.st = s.st === 3 ? 4 : s.st + 1; }); toast('已更新进度'); save(); render(); break;
-    case 'sconfirm': S.shoots.forEach(function (s) { if (s.id === id) { s.st = 5; S.upgraded[s.lid] = s.pack === 'pano' ? 'pano' : s.pack === 'video' ? 'video' : 'pro'; } }); toast('已确认，内容已挂到房源'); save(); render(); break;
+    case 'sconfirm': S.shoots.forEach(function (s) { if (s.id === id) { s.st = 5; S.upgraded[s.lid] = 'pro'; } }); toast('已确认，内容已挂到房源'); save(); render(); break;
     case 'pmedia': S.pub.media++; render(); break;
     case 'psample': S.pub.sample = v; S.pub.price = v === 'A' ? 89 : 128; render(); break;
     case 'pnext': S.pub.step++; render(); break;

@@ -32,9 +32,7 @@ window.DATA = {
   ],
   shootSlots: ['明天 上午', '明天 下午', '周六 上午', '周六 下午'],
   packs: [
-    { id: 'pano', name: '全景', desc: '房间全景，可在客户版页面里转着看', price: 280 },
-    { id: 'video', name: '实拍视频', desc: '实拍短视频，适合朋友圈转发', price: 220 },
-    { id: 'full', name: '全景 + 实拍视频', desc: '付费档完整套餐，内容更专业', price: 450 }
+    { id: 'full', name: '全景 + 实拍视频', desc: '付费档：丙方上门拍摄全景和实拍视频', price: 450 }
   ],
   // 已入池的需求（我作为客户方中介），仅匿名标签
   seedDemands: [

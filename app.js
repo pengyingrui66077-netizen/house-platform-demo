@@ -154,7 +154,7 @@ function ask(lid, text, demoRaw) {
   if (hasContact(text)) { blockMsg(c, text); save(); return; }
   c.msgs.push({ k: 'me', t: text });
   var b = null;
-  if (/满五|唯一|产权/.test(text)) b = { t: '这套房' + l.faq.five + '。', basis: '依据：房源资料' };
+  if (/满五|唯一|产权/.test(text)) b = { t: '这套房' + l.faq.five + '。', basis: '依据房源资料，范围待定（Q3）' };
   else if (/税/.test(text)) b = { t: l.faq.tax, basis: '依据：房源资料' };
   else if (/成交|贵|同小区|行情/.test(text) && !/最低|再降|让/.test(text)) b = { t: w ? '这套挂牌 ' + l.price + '万；同小区近期真实成交区间约 ' + w.lo + '–' + w.hi + '万（' + (a.w3 ? '近3个月' : '近6个月') + ' ' + w.n + ' 套，示例数字）。挂牌价只是参考，成交价锚只用真实成交。' : '这个小区近期真实成交样本不足，暂时给不出参考区间，我不乱估。', basis: '依据：小区成交价锚（示例数字）' };
   if (b) { c.msgs.push({ k: 'bot', t: b.t, basis: b.basis, go: b.go }); }
